@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>Jayrajsinh Zala — Hydrology Data Pipeline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --navy:#0B1D33;
+  --deep:#102A47;
+  --river:#2196F3;
+  --stream:#4FC3F7;
+  --foam:#E1F5FE;
+  --ice:#F5FBFF;
+  --slate:#64748B;
+  --text:#1E293B;
+  --mist:rgba(33,150,243,0.08);
+  --green:#10B981;
+  --amber:#F59E0B;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;font-size:16px;overflow-x:hidden}
+body{font-family:'IBM Plex Sans',sans-serif;color:var(--text);background:var(--ice);overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+img{max-width:100%;display:block}
+h1,h2,h3{font-family:'DM Serif Display',serif;font-weight:400}
+code,.mono{font-family:'JetBrains Mono',monospace}
+:focus-visible{outline:2px solid var(--river);outline-offset:2px}
+
+/* ========== TOP NAV — horizontal, sticky ========== */
+.top-nav{position:fixed;top:0;left:0;right:0;height:60px;background:rgba(11,29,51,0.92);
+  backdrop-filter:blur(16px);z-index:9999;display:flex;align-items:center;
+  padding:0 40px;gap:0;border-bottom:1px solid rgba(255,255,255,0.06)}
+.nav-logo{font-family:'DM Serif Display',serif;color:#fff;font-size:20px;margin-right:auto;
+  display:flex;align-items:center;gap:10px}
+.nav-logo svg{width:28px;height:28px}
+.nav-links{display:flex;gap:4px}
+.nav-link{color:rgba(255,255,255,0.55);font-size:13px;font-weight:600;padding:8px 14px;
+  border-radius:6px;transition:all .25s;letter-spacing:0.3px;position:relative}
+.nav-link:hover{color:#fff;background:rgba(255,255,255,0.06)}
+.nav-link.active{color:#fff}
+.nav-link.active::after{content:'';position:absolute;bottom:2px;left:50%;transform:translateX(-50%);
+  width:18px;height:2px;background:var(--stream);border-radius:1px}
+
+/* ========== BUTTONS ========== */
+.btn{display:inline-flex;align-items:center;gap:8px;padding:12px 28px;border:none;border-radius:8px;
+  font-family:'IBM Plex Sans',sans-serif;font-weight:700;font-size:15px;cursor:pointer;
+  transition:all .25s;letter-spacing:0.3px}
+.btn-primary{background:var(--river);color:#fff;box-shadow:0 4px 20px rgba(33,150,243,0.3)}
+.btn-primary:hover{background:#1976D2;transform:translateY(-2px);box-shadow:0 8px 30px rgba(33,150,243,0.4)}
+.btn-outline{background:transparent;color:var(--river);border:2px solid var(--river)}
+.btn-outline:hover{background:var(--mist);transform:translateY(-2px)}
+.btn-dark{background:var(--navy);color:#fff}
+.btn-dark:hover{background:var(--deep);transform:translateY(-2px)}
+.btn-green{background:var(--green);color:#fff}
+.btn-green:hover{background:#059669;transform:translateY(-2px)}
+
+/* ========== SECTION 01 — HERO (split diagonal) ========== */
+#hero{min-height:100vh;display:grid;grid-template-columns:1fr 1fr;padding-top:60px;position:relative}
+.hero-info{padding:80px 60px 60px 60px;display:flex;flex-direction:column;justify-content:center;
+  background:var(--ice);position:relative;z-index:2}
+.hero-visual{background:var(--navy);position:relative;overflow:hidden;display:flex;
+  align-items:center;justify-content:center}
+
+/* River SVG canvas in hero visual */
+.river-canvas{position:absolute;inset:0;overflow:hidden}
+.river-canvas svg{width:100%;height:100%}
+
+/* Topo lines in hero visual */
+.topo-lines{position:absolute;inset:0;opacity:0.06}
+.topo-line{fill:none;stroke:#fff;stroke-width:1}
+
+/* Data particles */
+.data-particle{position:absolute;width:4px;height:4px;border-radius:50%;background:var(--stream);
+  opacity:0;animation:particleFloat 6s ease-in-out infinite}
+@keyframes particleFloat{0%{opacity:0;transform:translate(0,0)}20%{opacity:0.7}80%{opacity:0.7}
+  100%{opacity:0;transform:translate(var(--dx),var(--dy))}}
+
+.hero-badge{display:inline-flex;align-items:center;gap:8px;background:var(--mist);color:var(--river);
+  padding:6px 16px;border-radius:20px;font-size:13px;font-weight:700;letter-spacing:0.5px;
+  margin-bottom:20px;width:fit-content;opacity:0;animation:slideUp .6s ease .3s forwards}
+.hero-badge::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--river);
+  animation:pulse 2s ease infinite}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.5;transform:scale(1.5)}}
+
+.hero-name{font-size:clamp(44px,5.5vw,72px);color:var(--navy);line-height:1.1;margin-bottom:12px;
+  opacity:0;animation:slideUp .6s ease .5s forwards}
+.hero-role{font-size:22px;color:var(--river);font-weight:700;margin-bottom:24px;
+  opacity:0;animation:slideUp .6s ease .7s forwards}
+.hero-desc{font-size:18px;color:var(--slate);line-height:1.7;margin-bottom:32px;max-width:480px;
+  opacity:0;animation:slideUp .6s ease .9s forwards}
+
+.hero-tags{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:36px;
+  opacity:0;animation:slideUp .6s ease 1.1s forwards}
+.tag{padding:5px 14px;border-radius:6px;font-size:13px;font-weight:600;letter-spacing:0.3px;
+  border:1px solid rgba(33,150,243,0.2);color:var(--river);background:rgba(33,150,243,0.04)}
+
+.hero-ctas{display:flex;gap:12px;flex-wrap:wrap;opacity:0;animation:slideUp .6s ease 1.3s forwards}
+
+@keyframes slideUp{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+
+/* Hero profile photo */
+.hero-profile-wrap{position:relative;width:120px;height:120px;margin-bottom:24px;
+  opacity:0;animation:slideUp .6s ease .1s forwards}
+.hero-profile-img{width:120px;height:120px;border-radius:50%;object-fit:cover;
+  border:4px solid var(--river);box-shadow:0 0 40px rgba(33,150,243,0.2);
+  position:relative;z-index:2}
+.hero-ripple{position:absolute;top:50%;left:50%;width:140px;height:140px;
+  transform:translate(-50%,-50%);border-radius:50%;
+  border:2px solid rgba(33,150,243,0.2);animation:heroRipple 3s ease-out infinite;z-index:1}
+.hero-ripple.r2{width:160px;height:160px;animation-delay:1.5s}
+@keyframes heroRipple{0%{opacity:0.6;transform:translate(-50%,-50%) scale(0.85)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(1.3)}}
+
+/* Flow stats in hero visual */
+.hero-flow-stats{position:relative;z-index:2;display:flex;flex-direction:column;gap:20px}
+.flow-stat{background:rgba(255,255,255,0.06);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.08);
+  border-radius:12px;padding:20px 28px;color:#fff;min-width:220px;
+  opacity:0;animation:fadeScale .5s ease forwards}
+@keyframes fadeScale{from{opacity:0;transform:scale(0.9)}to{opacity:1;transform:scale(1)}}
+.flow-stat-label{font-size:12px;color:rgba(255,255,255,0.5);text-transform:uppercase;letter-spacing:1.5px;
+  font-weight:600;margin-bottom:4px}
+.flow-stat-value{font-size:28px;font-family:'DM Serif Display',serif}
+.flow-stat-value .accent{color:var(--stream)}
+
+/* ========== SECTION 02 — OVERVIEW (asymmetric 3-card) ========== */
+#overview{padding:120px 60px;background:#fff;position:relative}
+#overview::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--river),transparent)}
+.section-label{font-size:13px;font-weight:700;color:var(--river);text-transform:uppercase;
+  letter-spacing:2px;margin-bottom:12px}
+#overview h2{font-size:clamp(36px,4vw,56px);color:var(--navy);margin-bottom:48px;max-width:600px}
+.overview-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px}
+.ov-card{padding:36px;border-radius:16px;position:relative;overflow:hidden;
+  transition:transform .3s,box-shadow .3s;opacity:0;transform:translateY(30px)}
+.ov-card.visible{opacity:1;transform:translateY(0)}
+.ov-card:hover{transform:translateY(-6px)}
+.ov-card-1{background:linear-gradient(135deg,#EBF5FF,#F0F9FF);border:1px solid rgba(33,150,243,0.1)}
+.ov-card-1:hover{box-shadow:0 20px 50px rgba(33,150,243,0.1)}
+.ov-card-2{background:var(--navy);color:#fff}
+.ov-card-2:hover{box-shadow:0 20px 50px rgba(11,29,51,0.3)}
+.ov-card-2 .ov-card-desc{color:rgba(255,255,255,0.7)}
+.ov-card-2 .ov-card-num{color:var(--stream)}
+.ov-card-3{background:linear-gradient(135deg,#ECFDF5,#F0FDF4);border:1px solid rgba(16,185,129,0.1)}
+.ov-card-3:hover{box-shadow:0 20px 50px rgba(16,185,129,0.1)}
+.ov-card-3 .ov-card-num{color:var(--green)}
+.ov-card-num{font-size:48px;font-family:'DM Serif Display',serif;color:var(--river);
+  margin-bottom:16px;line-height:1}
+.ov-card-title{font-size:22px;font-weight:700;margin-bottom:12px;font-family:'IBM Plex Sans',sans-serif}
+.ov-card-desc{font-size:15px;line-height:1.7;color:var(--slate)}
+
+/* ========== SECTION 03 — DATA SOURCES (horizontal scroll cards) ========== */
+#sources{padding:120px 60px;background:var(--ice);position:relative}
+#sources h2{font-size:clamp(36px,4vw,56px);color:var(--navy);margin-bottom:48px}
+.source-row{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+.source-card{border-radius:20px;padding:48px;position:relative;overflow:hidden;
+  transition:all .4s;opacity:0;transform:translateY(30px)}
+.source-card.visible{opacity:1;transform:translateY(0)}
+.source-card:hover{transform:translateY(-6px)}
+.source-card-api{background:var(--navy);color:#fff}
+.source-card-api:hover{box-shadow:0 24px 60px rgba(11,29,51,0.3)}
+.source-card-readings{background:#fff;border:1px solid rgba(33,150,243,0.12)}
+.source-card-readings:hover{box-shadow:0 24px 60px rgba(33,150,243,0.1)}
+
+.source-icon{width:56px;height:56px;border-radius:14px;display:flex;align-items:center;
+  justify-content:center;margin-bottom:24px;font-size:28px}
+.source-icon-api{background:rgba(79,195,247,0.15)}
+.source-icon-readings{background:var(--mist)}
+
+.source-card h3{font-size:28px;margin-bottom:8px}
+.source-tag{display:inline-block;padding:4px 12px;border-radius:6px;font-size:12px;
+  font-weight:700;letter-spacing:0.5px;margin-bottom:24px}
+.source-tag-api{background:rgba(79,195,247,0.15);color:var(--stream)}
+.source-tag-fact{background:var(--mist);color:var(--river)}
+
+.source-meta{display:grid;grid-template-columns:auto 1fr;gap:8px 16px;font-size:14px}
+.source-meta dt{font-weight:700;color:var(--stream);text-transform:uppercase;font-size:11px;
+  letter-spacing:1px;align-self:start;padding-top:2px}
+.source-card-readings .source-meta dt{color:var(--river)}
+.source-meta dd{line-height:1.6;padding-bottom:8px;border-bottom:1px solid rgba(255,255,255,0.06)}
+.source-card-readings .source-meta dd{border-bottom-color:rgba(0,0,0,0.04);color:var(--slate)}
+
+/* Animated stream bar at bottom of source cards */
+.stream-bar{position:absolute;bottom:0;left:0;right:0;height:4px;overflow:hidden}
+.stream-bar-fill{height:100%;width:50%;animation:streamSlide 3s linear infinite}
+@keyframes streamSlide{0%{transform:translateX(-100%)}100%{transform:translateX(300%)}}
+.stream-bar-blue{background:linear-gradient(90deg,transparent,var(--stream),transparent)}
+.stream-bar-river{background:linear-gradient(90deg,transparent,var(--river),transparent)}
+
+/* Connector arrow between source cards */
+.source-connector{display:flex;align-items:center;justify-content:center;margin:32px 0}
+.connector-line{display:flex;align-items:center;gap:12px;color:var(--river);font-size:14px;font-weight:700;
+  letter-spacing:1px;text-transform:uppercase}
+.connector-line svg{animation:flowDown 1.5s ease infinite}
+@keyframes flowDown{0%,100%{transform:translateY(0);opacity:0.5}50%{transform:translateY(6px);opacity:1}}
+
+/* ========== SECTION 04 — PIPELINE FLOW (vertical timeline) ========== */
+#pipeline{padding:120px 60px;background:#fff;position:relative}
+#pipeline h2{font-size:clamp(36px,4vw,56px);color:var(--navy);margin-bottom:12px}
+#pipeline .section-desc{font-size:18px;color:var(--slate);margin-bottom:64px;max-width:560px;line-height:1.6}
+.pipeline-timeline{position:relative;max-width:900px;margin:0 auto}
+
+/* Central river line */
+.river-line{position:absolute;left:50%;top:0;bottom:0;width:4px;transform:translateX(-50%);
+  background:linear-gradient(180deg,var(--river),var(--stream),var(--green));border-radius:2px;
+  opacity:0.15}
+.river-line-fill{width:100%;background:linear-gradient(180deg,var(--river),var(--stream),var(--green));
+  border-radius:2px;height:0;transition:height .4s ease}
+
+/* Timeline nodes — alternating left/right */
+.pipe-node{display:grid;grid-template-columns:1fr 60px 1fr;align-items:start;margin-bottom:64px;
+  opacity:0;transition:all .6s ease}
+.pipe-node.visible{opacity:1}
+.pipe-node.visible .pipe-content{transform:translateX(0)}
+.pipe-node-left .pipe-content{grid-column:1;text-align:right;transform:translateX(-30px)}
+.pipe-node-left .pipe-dot-wrap{grid-column:2}
+.pipe-node-left .pipe-empty{grid-column:3}
+.pipe-node-right .pipe-empty{grid-column:1}
+.pipe-node-right .pipe-dot-wrap{grid-column:2}
+.pipe-node-right .pipe-content{grid-column:3;transform:translateX(30px)}
+
+.pipe-dot-wrap{display:flex;justify-content:center;position:relative;z-index:2}
+.pipe-dot{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-weight:700;font-size:16px;color:#fff;box-shadow:0 4px 20px rgba(0,0,0,0.15);
+  font-family:'IBM Plex Sans',sans-serif}
+.pipe-dot-raw{background:var(--river)}
+.pipe-dot-bronze{background:#1565C0}
+.pipe-dot-silver{background:var(--stream)}
+.pipe-dot-gold{background:var(--amber)}
+.pipe-dot-star{background:var(--green)}
+
+.pipe-content{transition:transform .6s ease}
+.pipe-tag{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1.5px;
+  margin-bottom:6px;display:inline-block;padding:3px 10px;border-radius:4px}
+.pipe-tag-raw{background:rgba(33,150,243,0.1);color:var(--river)}
+.pipe-tag-bronze{background:rgba(21,101,192,0.1);color:#1565C0}
+.pipe-tag-silver{background:rgba(79,195,247,0.1);color:var(--stream)}
+.pipe-tag-gold{background:rgba(245,158,11,0.1);color:var(--amber)}
+.pipe-tag-star{background:rgba(16,185,129,0.1);color:var(--green)}
+.pipe-title{font-size:22px;color:var(--navy);margin-bottom:8px}
+.pipe-desc{font-size:15px;color:var(--slate);line-height:1.7}
+.pipe-desc code{background:rgba(33,150,243,0.08);color:var(--river);padding:2px 6px;
+  border-radius:4px;font-size:13px}
+
+/* ========== SECTION 05 — ARCHITECTURE (full-width banner) ========== */
+#architecture{background:var(--navy);padding:100px 60px;position:relative;overflow:hidden;
+  min-height:80vh;display:flex;align-items:center}
+/* Topo background */
+.arch-topo{position:absolute;inset:0;opacity:0.03}
+.arch-content{position:relative;z-index:2;width:100%;max-width:1200px;margin:0 auto}
+.arch-top{text-align:center;margin-bottom:80px}
+.arch-top h2{font-size:clamp(40px,5vw,72px);color:#fff;margin-bottom:16px}
+.arch-top p{font-size:18px;color:rgba(255,255,255,0.5);max-width:500px;margin:0 auto;line-height:1.6}
+
+/* 3 layer columns with animated borders */
+.arch-layers{display:grid;grid-template-columns:1fr 1fr 1fr;gap:2px;position:relative}
+.arch-layer{padding:48px 36px;position:relative;overflow:hidden;
+  transition:all .4s;opacity:0;transform:translateY(30px)}
+.arch-layer.visible{opacity:1;transform:translateY(0)}
+.arch-layer:hover{background:rgba(255,255,255,0.03)}
+
+.arch-layer-bar{position:absolute;top:0;left:0;right:0;height:3px}
+.bar-bronze{background:linear-gradient(90deg,#1565C0,var(--river))}
+.bar-silver{background:linear-gradient(90deg,var(--river),var(--stream))}
+.bar-gold{background:linear-gradient(90deg,var(--amber),#FBBF24)}
+
+.arch-layer-num{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:2px;
+  color:rgba(255,255,255,0.3);margin-bottom:16px}
+.arch-layer h3{font-size:28px;color:#fff;margin-bottom:20px}
+.arch-layer ul{list-style:none;padding:0}
+.arch-layer li{font-size:14px;color:rgba(255,255,255,0.6);line-height:1.8;padding-left:16px;
+  position:relative}
+.arch-layer li::before{content:'→';position:absolute;left:0;color:var(--stream);font-size:12px}
+
+/* Stats bar */
+.arch-stats{display:flex;justify-content:center;gap:80px;margin-top:80px;flex-wrap:wrap}
+.arch-stat{text-align:center;opacity:0;transform:translateY(20px)}
+.arch-stat.visible{opacity:1;transform:translateY(0)}
+.arch-stat-num{font-size:clamp(40px,5vw,64px);font-family:'DM Serif Display',serif;color:var(--stream)}
+.arch-stat-label{font-size:13px;color:rgba(255,255,255,0.4);text-transform:uppercase;
+  letter-spacing:1.5px;margin-top:4px;font-weight:600}
+
+/* ========== SECTION 06 — TOOLBOX (compact grid) ========== */
+#tools{padding:120px 60px;background:var(--ice)}
+#tools h2{font-size:clamp(36px,4vw,56px);color:var(--navy);margin-bottom:48px}
+.tools-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.tool-chip{display:flex;align-items:center;gap:14px;padding:20px 24px;background:#fff;
+  border-radius:12px;border:1px solid rgba(0,0,0,0.04);transition:all .3s;
+  opacity:0;transform:translateY(20px)}
+.tool-chip.visible{opacity:1;transform:translateY(0)}
+.tool-chip:hover{transform:translateY(-4px);box-shadow:0 12px 30px rgba(0,0,0,0.06);
+  border-color:rgba(33,150,243,0.2)}
+.tool-emoji{font-size:28px;flex-shrink:0}
+.tool-info h4{font-size:16px;font-weight:700;color:var(--navy);margin-bottom:2px;
+  font-family:'IBM Plex Sans',sans-serif}
+.tool-info p{font-size:13px;color:var(--slate);line-height:1.4}
+
+/* ========== SECTION 07 — BUILD LOG (accordion-style) ========== */
+#build-log{padding:120px 60px;background:#fff}
+#build-log h2{font-size:clamp(36px,4vw,56px);color:var(--navy);margin-bottom:48px}
+.log-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;max-width:1100px}
+.log-card{padding:32px;border-radius:16px;border:1px solid rgba(0,0,0,0.05);
+  background:var(--ice);transition:all .4s;position:relative;overflow:hidden;
+  opacity:0;transform:translateY(20px)}
+.log-card.visible{opacity:1;transform:translateY(0)}
+.log-card:hover{transform:translateY(-4px);box-shadow:0 16px 40px rgba(0,0,0,0.06);
+  border-color:rgba(33,150,243,0.15)}
+.log-card::before{content:attr(data-num);position:absolute;top:16px;right:20px;
+  font-size:48px;font-family:'DM Serif Display',serif;color:rgba(33,150,243,0.06);line-height:1}
+.log-card h3{font-size:18px;font-weight:700;color:var(--navy);margin-bottom:10px;
+  font-family:'IBM Plex Sans',sans-serif}
+.log-card p{font-size:14px;color:var(--slate);line-height:1.7}
+.log-card code{background:rgba(33,150,243,0.08);color:var(--river);padding:2px 6px;
+  border-radius:4px;font-size:12px}
+
+/* ========== SECTION 08 — MOTIVATION (cinematic) ========== */
+#motivation{min-height:70vh;background:linear-gradient(135deg,var(--navy) 0%,#0D2137 50%,#102A47 100%);
+  display:flex;align-items:center;justify-content:center;text-align:center;
+  padding:100px 60px;position:relative;overflow:hidden}
+.motivation-bg{position:absolute;inset:0;opacity:0.03}
+.motivation-content{position:relative;z-index:2;max-width:700px}
+.motivation-quote{font-size:clamp(28px,4vw,48px);color:#fff;line-height:1.4;margin-bottom:32px;
+  font-family:'DM Serif Display',serif}
+.motivation-quote .word{display:inline-block;opacity:0;transform:translateY(12px);margin-right:6px}
+.motivation-body{font-size:18px;color:rgba(255,255,255,0.6);line-height:1.8;margin-bottom:48px}
+.journey-steps{display:flex;align-items:center;justify-content:center;gap:0}
+.journey-dot{width:14px;height:14px;border-radius:50%;background:var(--stream);
+  box-shadow:0 0 12px rgba(79,195,247,0.4);position:relative;z-index:2}
+.journey-line{width:100px;height:2px;background:rgba(255,255,255,0.1);position:relative}
+.journey-line-fill{height:100%;width:0;background:linear-gradient(90deg,var(--stream),var(--green));
+  transition:width 1s ease;border-radius:1px}
+.journey-label{font-size:13px;font-weight:700;color:var(--stream);margin-top:8px}
+.journey-step{display:flex;flex-direction:column;align-items:center}
+
+/* ========== SECTION 09 — CONNECT (minimal) ========== */
+#connect{padding:120px 60px;background:var(--ice);text-align:center;position:relative;overflow:hidden}
+.connect-profile{width:72px;height:72px;border-radius:50%;border:3px solid var(--river);
+  object-fit:cover;margin:0 auto 16px;box-shadow:0 0 40px rgba(33,150,243,0.15)}
+.connect-name{font-size:28px;color:var(--navy);margin-bottom:4px}
+.connect-role{font-size:16px;color:var(--river);font-weight:600;margin-bottom:40px}
+.connect-heading{font-size:clamp(44px,6vw,80px);color:var(--navy);margin-bottom:40px;line-height:1.1}
+.connect-heading span{display:inline-block;opacity:0;transform:translateY(-30px)}
+.connect-ctas{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-bottom:40px}
+.connect-footer{font-size:14px;color:var(--slate);opacity:0.6}
+
+/* Splash particles */
+.splash{position:absolute;width:6px;height:6px;border-radius:50%;opacity:0;
+  animation:splash 1.2s ease forwards}
+@keyframes splash{0%{opacity:1;transform:translate(0,0) scale(1)}
+  100%{opacity:0;transform:translate(var(--tx),var(--ty)) scale(0)}}
+
+/* ========== RESPONSIVE ========== */
+@media(max-width:1024px){
+  .overview-grid{grid-template-columns:1fr}
+  .tools-grid{grid-template-columns:repeat(2,1fr)}
+  .arch-layers{grid-template-columns:1fr}
+  .log-grid{grid-template-columns:1fr}
+}
+@media(max-width:768px){
+  .top-nav{padding:0 16px}
+  .nav-links{display:none}
+  #hero{grid-template-columns:1fr;min-height:auto}
+  .hero-visual{min-height:300px}
+  .hero-info{padding:40px 24px}
+  .source-row{grid-template-columns:1fr}
+  .pipeline-timeline{padding:0}
+  .pipe-node{grid-template-columns:48px 1fr!important;gap:16px}
+  .pipe-node-left .pipe-content{grid-column:2!important;text-align:left!important;transform:translateX(20px)!important}
+  .pipe-node-left .pipe-dot-wrap{grid-column:1!important}
+  .pipe-node-left .pipe-empty{display:none!important}
+  .pipe-node-right .pipe-empty{display:none!important}
+  .pipe-node-right .pipe-dot-wrap{grid-column:1!important}
+  .pipe-node-right .pipe-content{grid-column:2!important;transform:translateX(20px)!important}
+  .river-line{left:24px!important;transform:none!important}
+  .tools-grid{grid-template-columns:1fr}
+  .arch-stats{gap:32px}
+  section{padding-left:24px!important;padding-right:24px!important}
+}
+
+/* ========== UTILITY ========== */
+.reveal{opacity:0;transform:translateY(24px);transition:all .6s ease}
+.reveal.visible{opacity:1;transform:translateY(0)}
+</style>
+</head>
+<body>
+
+<!-- Top Navigation -->
+<nav class="top-nav">
+  <a href="#hero" class="nav-logo">
+    <svg viewBox="0 0 28 28" fill="none"><path d="M14 2C8 2 4 8 4 14c0 6 10 12 10 12s10-6 10-12C24 8 20 2 14 2z" fill="#4FC3F7" opacity="0.3"/><path d="M14 6c-3 0-6 3-6 8 0 4 6 8 6 8s6-4 6-8c0-5-3-8-6-8z" fill="#2196F3"/></svg>
+    Hydrology Pipeline
+  </a>
+  <div class="nav-links">
+    <a href="#hero" class="nav-link active" data-section="hero">Home</a>
+    <a href="#overview" class="nav-link" data-section="overview">Overview</a>
+    <a href="#sources" class="nav-link" data-section="sources">Sources</a>
+    <a href="#pipeline" class="nav-link" data-section="pipeline">Pipeline</a>
+    <a href="#architecture" class="nav-link" data-section="architecture">Architecture</a>
+    <a href="#tools" class="nav-link" data-section="tools">Tools</a>
+    <a href="#build-log" class="nav-link" data-section="build-log">Build Log</a>
+    <a href="#motivation" class="nav-link" data-section="motivation">Why</a>
+    <a href="#connect" class="nav-link" data-section="connect">Connect</a>
+  </div>
+</nav>
+
+<!-- ==================== SECTION 01 — HERO ==================== -->
+<section id="hero">
+  <div class="hero-info">
+    <div class="hero-profile-wrap">
+      <img src="https://github.com/carzy-zala.png" alt="Jayrajsinh Zala" class="hero-profile-img" width="120" height="120" loading="eager">
+      <div class="hero-ripple"></div>
+      <div class="hero-ripple r2"></div>
+    </div>
+    <div class="hero-badge">PORTFOLIO PROJECT</div>
+    <h1 class="hero-name">Hydrology<br>Data Pipeline</h1>
+    <div class="hero-role">by Jayrajsinh Zala — Data Engineer</div>
+    <p class="hero-desc">A production-grade pipeline that ingests live water quality data from the UK Environment Agency API, transforms it through a Medallion Architecture, and exposes a star schema for analytics.</p>
+    <div class="hero-tags">
+      <span class="tag">Python</span>
+      <span class="tag">SQLite</span>a
+      <span class="tag">REST API</span>
+      <span class="tag">Medallion Architecture</span>
+      <span class="tag">Star Schema</span>
+    </div>
+    <div class="hero-ctas">
+      <a href="https://github.com/carzy-zala/ENV_Assesment" target="_blank" rel="noopener noreferrer" class="btn btn-primary">View on GitHub ↗</a>
+      <a href="#connect" class="btn btn-outline">Get in Touch</a>
+    </div>
+  </div>
+  <div class="hero-visual">
+    <!-- River canvas -->
+    <div class="river-canvas">
+      <svg viewBox="0 0 600 800" preserveAspectRatio="none">
+        <!-- Topo lines -->
+        <ellipse cx="300" cy="200" rx="250" ry="80" class="topo-line" style="stroke-width:0.5;stroke:rgba(255,255,255,0.04)"/>
+        <ellipse cx="300" cy="200" rx="200" ry="65" class="topo-line" style="stroke-width:0.5;stroke:rgba(255,255,255,0.03)"/>
+        <ellipse cx="300" cy="200" rx="150" ry="50" class="topo-line" style="stroke-width:0.5;stroke:rgba(255,255,255,0.02)"/>
+        <ellipse cx="300" cy="500" rx="260" ry="90" class="topo-line" style="stroke-width:0.5;stroke:rgba(255,255,255,0.04)"/>
+        <ellipse cx="300" cy="500" rx="180" ry="60" class="topo-line" style="stroke-width:0.5;stroke:rgba(255,255,255,0.03)"/>
+        <!-- Animated river path -->
+        <path d="M300 0 Q250 100 300 200 Q350 300 280 400 Q200 500 320 600 Q400 700 300 800"
+          stroke="rgba(79,195,247,0.15)" stroke-width="40" fill="none" stroke-linecap="round"/>
+        <path d="M300 0 Q250 100 300 200 Q350 300 280 400 Q200 500 320 600 Q400 700 300 800"
+          stroke="rgba(33,150,243,0.3)" stroke-width="8" fill="none" stroke-linecap="round"
+          stroke-dasharray="12 20" style="animation:riverFlow 4s linear infinite"/>
+        <path d="M300 0 Q250 100 300 200 Q350 300 280 400 Q200 500 320 600 Q400 700 300 800"
+          stroke="rgba(79,195,247,0.5)" stroke-width="2" fill="none" stroke-linecap="round"
+          stroke-dasharray="4 16" style="animation:riverFlow 3s linear infinite"/>
+      </svg>
+      <style>@keyframes riverFlow{to{stroke-dashoffset:-64}}</style>
+    </div>
+    <!-- Data particles -->
+    <div class="data-particle" style="left:45%;top:10%;--dx:20px;--dy:120px;animation-delay:0s"></div>
+    <div class="data-particle" style="left:50%;top:25%;--dx:-30px;--dy:100px;animation-delay:1s"></div>
+    <div class="data-particle" style="left:40%;top:40%;--dx:40px;--dy:80px;animation-delay:2s"></div>
+    <div class="data-particle" style="left:55%;top:55%;--dx:-20px;--dy:110px;animation-delay:3s"></div>
+    <div class="data-particle" style="left:48%;top:70%;--dx:10px;--dy:90px;animation-delay:4s"></div>
+
+    <!-- Flow stats overlays -->
+    <div class="hero-flow-stats">
+      <div class="flow-stat" style="animation-delay:1.5s">
+        <div class="flow-stat-label">Data Source</div>
+        <div class="flow-stat-value">Environment Agency <span class="accent">API</span></div>
+      </div>
+      <div class="flow-stat" style="animation-delay:1.8s">
+        <div class="flow-stat-label">Architecture</div>
+        <div class="flow-stat-value">Medallion → <span class="accent">Star Schema</span></div>
+      </div>
+      <div class="flow-stat" style="animation-delay:2.1s">
+        <div class="flow-stat-label">Validation</div>
+        <div class="flow-stat-value"><span class="accent">4</span> Gates · Every Layer</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SECTION 02 — OVERVIEW ==================== -->
+<section id="overview">
+  <div class="section-label">Overview</div>
+  <h2>From raw API responses to analytics-ready star schema.</h2>
+  <div class="overview-grid">
+    <div class="ov-card ov-card-1 reveal">
+      <div class="ov-card-num">01</div>
+      <div class="ov-card-title">What It Does</div>
+      <div class="ov-card-desc">Calls the Environment Agency Hydrology API, ingests station metadata and water quality readings (dissolved oxygen, conductivity), transforms them through a Medallion Architecture into a star schema with fact_station and dim_measurement.</div>
+    </div>
+    <div class="ov-card ov-card-2 reveal" style="transition-delay:.15s">
+      <div class="ov-card-num">02</div>
+      <div class="ov-card-title">Why It Was Built</div>
+      <div class="ov-card-desc">Raw API responses are deeply nested JSON. Station metadata and readings come from different endpoints with no shared structure. This pipeline makes water quality data queryable and auditable — from API to analytics.</div>
+    </div>
+    <div class="ov-card ov-card-3 reveal" style="transition-delay:.3s">
+      <div class="ov-card-num">03</div>
+      <div class="ov-card-title">How It Works</div>
+      <div class="ov-card-desc">Four layers: DS (raw JSON landing), Bronze (schema enforcement), Silver (deduplication, normalization, integrity), Gold (star schema). Validation gates check every layer. Config-driven execution. Fully tested with pytest.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SECTION 03 — DATA SOURCES ==================== -->
+<section id="sources">
+  <div class="section-label">Data Sources</div>
+  <h2>Where the water data flows from.</h2>
+  <div class="source-row">
+    <div class="source-card source-card-api reveal">
+      <div class="source-icon source-icon-api">📡</div>
+      <h3>Station Metadata</h3>
+      <span class="source-tag source-tag-api">REST API · /id/stations.json</span>
+      <dl class="source-meta">
+        <dt>Contains</dt>
+        <dd>Station ID, label, river name, lat/long, easting/northing, status, observed properties, measures</dd>
+        <dt>Format</dt>
+        <dd>Nested JSON with observedProperty[] and measures[] arrays</dd>
+        <dt>Role</dt>
+        <dd>Dimension seed — grounds every measurement to a physical river location</dd>
+      </dl>
+      <div class="stream-bar"><div class="stream-bar-fill stream-bar-blue"></div></div>
+    </div>
+    <div class="source-card source-card-readings reveal" style="transition-delay:.15s">
+      <div class="source-icon source-icon-readings">📈</div>
+      <h3>Readings Data</h3>
+      <span class="source-tag source-tag-fact">REST API · /id/measures/{id}/readings.json</span>
+      <dl class="source-meta">
+        <dt>Contains</dt>
+        <dd>DateTime, value, quality flag, completeness — per parameter per unit</dd>
+        <dt>Parameters</dt>
+        <dd>Dissolved oxygen (mg/L, %), conductivity (µS/cm), temperature, turbidity, pH</dd>
+        <dt>Role</dt>
+        <dd>Fact data — time-series measurements that flow through every Medallion layer</dd>
+      </dl>
+      <div class="stream-bar"><div class="stream-bar-fill stream-bar-river"></div></div>
+    </div>
+  </div>
+  <div class="source-connector">
+    <div class="connector-line">
+      <svg width="20" height="20" viewBox="0 0 20 20"><path d="M10 4v12M6 12l4 4 4-4" stroke="currentColor" stroke-width="2" fill="none"/></svg>
+      Into the Raw Landing Zone
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SECTION 04 — PIPELINE FLOW ==================== -->
+<section id="pipeline">
+  <div class="section-label">Pipeline Flow</div>
+  <h2>Raw to Ready.</h2>
+  <p class="section-desc">Data flows through four layers — each one purifying chaos into clarity, with validation at every gate.</p>
+  <div class="pipeline-timeline">
+    <div class="river-line"><div class="river-line-fill" id="river-line-fill"></div></div>
+
+    <div class="pipe-node pipe-node-left">
+      <div class="pipe-content">
+        <div class="pipe-tag pipe-tag-raw">DS Layer</div>
+        <h3 class="pipe-title">Raw Landing</h3>
+        <p class="pipe-desc">Raw JSON payloads from the Hydrology API stored as-is in <code>raw_landing</code>. Each row tagged with <code>ingested_at</code>. Append or overwrite mode is config-driven.</p>
+      </div>
+      <div class="pipe-dot-wrap"><div class="pipe-dot pipe-dot-raw">DS</div></div>
+      <div class="pipe-empty"></div>
+    </div>
+
+    <div class="pipe-node pipe-node-right">
+      <div class="pipe-empty"></div>
+      <div class="pipe-dot-wrap"><div class="pipe-dot pipe-dot-bronze">B</div></div>
+      <div class="pipe-content">
+        <div class="pipe-tag pipe-tag-bronze">Bronze Layer</div>
+        <h3 class="pipe-title">Schema Enforcement</h3>
+        <p class="pipe-desc">JSON parsed into <code>bronze_station</code> and <code>bronze_measure</code>. Column types enforced. Station upserts, measurement appends. Only latest ingestion batch processed.</p>
+      </div>
+    </div>
+
+    <div class="pipe-node pipe-node-left">
+      <div class="pipe-content">
+        <div class="pipe-tag pipe-tag-silver">Silver Layer</div>
+        <h3 class="pipe-title">Clean &amp; Deduplicate</h3>
+        <p class="pipe-desc">Datetime normalization (Z → +00:00). Deduplication via UNIQUE constraints + INSERT OR IGNORE. Orphan measurements excluded via INNER JOIN to <code>silver_station</code>.</p>
+      </div>
+      <div class="pipe-dot-wrap"><div class="pipe-dot pipe-dot-silver">S</div></div>
+      <div class="pipe-empty"></div>
+    </div>
+
+    <div class="pipe-node pipe-node-right">
+      <div class="pipe-empty"></div>
+      <div class="pipe-dot-wrap"><div class="pipe-dot pipe-dot-gold">G</div></div>
+      <div class="pipe-content">
+        <div class="pipe-tag pipe-tag-gold">Gold Layer</div>
+        <h3 class="pipe-title">Star Schema</h3>
+        <p class="pipe-desc"><code>fact_station</code> (dimension) and <code>dim_measurement</code> (fact) with surrogate keys. Foreign key integrity enforced. Optimized for analytical queries and dashboarding.</p>
+      </div>
+    </div>
+
+    <div class="pipe-node pipe-node-left">
+      <div class="pipe-content">
+        <div class="pipe-tag pipe-tag-star">Analytics Ready</div>
+        <h3 class="pipe-title">Query &amp; Explore</h3>
+        <p class="pipe-desc">Join on <code>station_key</code>. Filter by parameter, unit, date range. Full audit trail from raw API response to every analytical record. 100% auditable.</p>
+      </div>
+      <div class="pipe-dot-wrap"><div class="pipe-dot pipe-dot-star">✓</div></div>
+      <div class="pipe-empty"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SECTION 05 — ARCHITECTURE ==================== -->
+<section id="architecture">
+  <!-- Topo bg -->
+  <div class="arch-topo">
+    <svg width="100%" height="100%" viewBox="0 0 1200 600" preserveAspectRatio="none">
+      <ellipse cx="600" cy="300" rx="500" ry="200" fill="none" stroke="#fff" stroke-width="0.5"/>
+      <ellipse cx="600" cy="300" rx="400" ry="160" fill="none" stroke="#fff" stroke-width="0.5"/>
+      <ellipse cx="600" cy="300" rx="300" ry="120" fill="none" stroke="#fff" stroke-width="0.5"/>
+      <ellipse cx="600" cy="300" rx="200" ry="80" fill="none" stroke="#fff" stroke-width="0.5"/>
+      <ellipse cx="600" cy="300" rx="100" ry="40" fill="none" stroke="#fff" stroke-width="0.5"/>
+    </svg>
+  </div>
+  <div class="arch-content">
+    <div class="arch-top">
+      <div class="section-label" style="color:var(--stream)">Medallion Architecture</div>
+      <h2>Three layers. Full lineage.</h2>
+      <p>Every record is traceable from raw API response to the final star schema.</p>
+    </div>
+    <div class="arch-layers">
+      <div class="arch-layer reveal">
+        <div class="arch-layer-bar bar-bronze"></div>
+        <div class="arch-layer-num">Layer 01</div>
+        <h3>Bronze</h3>
+        <ul>
+          <li>Raw JSON landing zone with ingested_at tracking</li>
+          <li>Station JSON parsed into bronze_station with upsert logic</li>
+          <li>Readings parsed into bronze_measure with append-only inserts</li>
+          <li>Column type validation and schema enforcement</li>
+          <li>Only latest ingestion batch processed</li>
+        </ul>
+      </div>
+      <div class="arch-layer reveal" style="transition-delay:.15s">
+        <div class="arch-layer-bar bar-silver"></div>
+        <div class="arch-layer-num">Layer 02</div>
+        <h3>Silver</h3>
+        <ul>
+          <li>Datetime normalization — Z → +00:00 for consistent parsing</li>
+          <li>Parameter names lowercased for uniform querying</li>
+          <li>Deduplication via UNIQUE(measure_id, datetime, ingested_at)</li>
+          <li>Orphan measurements excluded via INNER JOIN</li>
+          <li>INSERT OR IGNORE ensures safe re-runs</li>
+        </ul>
+      </div>
+      <div class="arch-layer reveal" style="transition-delay:.3s">
+        <div class="arch-layer-bar bar-gold"></div>
+        <div class="arch-layer-num">Layer 03</div>
+        <h3>Gold</h3>
+        <ul>
+          <li>fact_station with surrogate station_key via AUTOINCREMENT</li>
+          <li>dim_measurement joined on station_key with FK integrity</li>
+          <li>Indexed on station_id, datetime, parameter, and unit</li>
+          <li>Star schema optimized for analytical queries</li>
+          <li>Full lineage from raw API response to every record</li>
+        </ul>
+      </div>
+    </div>
+    <div class="arch-stats">
+      <div class="arch-stat reveal">
+        <div class="arch-stat-num" data-target="4">0</div>
+        <div class="arch-stat-label">Pipeline Layers</div>
+      </div>
+      <div class="arch-stat reveal" style="transition-delay:.1s">
+        <div class="arch-stat-num" data-target="6">0</div>
+        <div class="arch-stat-label">SQLite Tables</div>
+      </div>
+      <div class="arch-stat reveal" style="transition-delay:.2s">
+        <div class="arch-stat-num" data-target="4">0</div>
+        <div class="arch-stat-label">Validation Gates</div>
+      </div>
+      <div class="arch-stat reveal" style="transition-delay:.3s">
+        <div class="arch-stat-num" data-target="100">0</div>
+        <div class="arch-stat-label">% Auditable</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SECTION 06 — TOOLBOX ==================== -->
+<section id="tools">
+  <div class="section-label">Toolbox</div>
+  <h2>What powers the pipeline.</h2>
+  <div class="tools-grid">
+    <div class="tool-chip reveal">
+      <div class="tool-emoji">🐍</div>
+      <div class="tool-info"><h4>Python</h4><p>Pipeline logic, API integration, transforms</p></div>
+    </div>
+    <div class="tool-chip reveal" style="transition-delay:.05s">
+      <div class="tool-emoji">🗄️</div>
+      <div class="tool-info"><h4>SQLite</h4><p>Medallion layers + star schema storage</p></div>
+    </div>
+    <div class="tool-chip reveal" style="transition-delay:.1s">
+      <div class="tool-emoji">🌐</div>
+      <div class="tool-info"><h4>REST API</h4><p>Environment Agency Hydrology data</p></div>
+    </div>
+    <div class="tool-chip reveal" style="transition-delay:.15s">
+      <div class="tool-emoji">🧪</div>
+      <div class="tool-info"><h4>pytest</h4><p>Mocked API + schema tests</p></div>
+    </div>
+    <div class="tool-chip reveal" style="transition-delay:.2s">
+      <div class="tool-emoji">📋</div>
+      <div class="tool-info"><h4>SQL</h4><p>Querying, validation, schema modeling</p></div>
+    </div>
+    <div class="tool-chip reveal" style="transition-delay:.25s">
+      <div class="tool-emoji">📝</div>
+      <div class="tool-info"><h4>Logging</h4><p>Structured info + error log handlers</p></div>
+    </div>
+    <div class="tool-chip reveal" style="transition-delay:.3s">
+      <div class="tool-emoji">⚙️</div>
+      <div class="tool-info"><h4>Config</h4><p>Config-driven station, params, mode</p></div>
+    </div>
+    <div class="tool-chip reveal" style="transition-delay:.35s">
+      <div class="tool-emoji">🔀</div>
+      <div class="tool-info"><h4>Git</h4><p>Version control + collaboration</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SECTION 07 — BUILD LOG ==================== -->
+<section id="build-log">
+  <div class="section-label">Engineering Decisions</div>
+  <h2>Build Log.</h2>
+  <div class="log-grid">
+    <div class="log-card reveal" data-num="01">
+      <h3>Multi-Measure Parameter Resolution</h3>
+      <p>A single parameter like dissolved oxygen can have multiple measures (mg/L and %). The pipeline resolves all measure IDs from station metadata and fetches readings for each — no data silently dropped due to unit ambiguity.</p>
+    </div>
+    <div class="log-card reveal" data-num="02" style="transition-delay:.1s">
+      <h3>Ingestion Batch Isolation</h3>
+      <p>Every run tagged with a single <code>ingested_at</code> timestamp. Bronze, Silver, and Gold only process the latest batch, preventing stale re-processing. Safely re-runnable.</p>
+    </div>
+    <div class="log-card reveal" data-num="03" style="transition-delay:.2s">
+      <h3>Validation at Every Layer</h3>
+      <p>Four gates: DS checks raw payload completeness. Bronze validates schema + null fields. Silver checks dedup, datetime format, orphan records. Gold confirms FK integrity and non-empty tables.</p>
+    </div>
+    <div class="log-card reveal" data-num="04" style="transition-delay:.3s">
+      <h3>Referential Integrity Enforcement</h3>
+      <p>Silver measurements only load if their station exists in <code>silver_station</code>. Gold measurements need a surrogate key in <code>fact_station</code>. Orphans excluded by design, not by error.</p>
+    </div>
+    <div class="log-card reveal" data-num="05" style="transition-delay:.4s">
+      <h3>Star Schema Modeling</h3>
+      <p>Gold exposes <code>fact_station</code> (dimension with station_key) and <code>dim_measurement</code> (fact with FK, indexed on parameter + unit). Built for BI tools and analytical queries.</p>
+    </div>
+    <div class="log-card reveal" data-num="06" style="transition-delay:.5s">
+      <h3>Config-Driven &amp; Extensible</h3>
+      <p>Station, parameters, limit, append mode — all in <code>config.py</code>. Adding new parameters requires zero code changes. New data sources plug in as additional raw landing datasets.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SECTION 08 — MOTIVATION ==================== -->
+<section id="motivation">
+  <div class="motivation-bg">
+    <svg width="100%" height="100%" viewBox="0 0 1200 600" preserveAspectRatio="none">
+      <ellipse cx="600" cy="300" rx="500" ry="200" fill="none" stroke="#fff" stroke-width="0.5"/>
+      <ellipse cx="600" cy="300" rx="350" ry="140" fill="none" stroke="#fff" stroke-width="0.5"/>
+      <ellipse cx="600" cy="300" rx="200" ry="80" fill="none" stroke="#fff" stroke-width="0.5"/>
+    </svg>
+  </div>
+  <div class="motivation-content">
+    <div class="motivation-quote" id="motivation-quote">
+      Water data is everywhere. Making it structured, auditable, and analytics-ready — that is where the engineering begins.
+    </div>
+    <p class="motivation-body reveal">What began as a data engineering exercise became a demonstration of production-grade pipeline design. From raw API responses to a star schema — with validation, deduplication, integrity checks, and full lineage at every layer.</p>
+    <div class="journey-steps reveal">
+      <div class="journey-step">
+        <div class="journey-dot"></div>
+        <div class="journey-label">Ingest</div>
+      </div>
+      <div class="journey-line"><div class="journey-line-fill"></div></div>
+      <div class="journey-step">
+        <div class="journey-dot"></div>
+        <div class="journey-label">Transform</div>
+      </div>
+      <div class="journey-line"><div class="journey-line-fill"></div></div>
+      <div class="journey-step">
+        <div class="journey-dot"></div>
+        <div class="journey-label">Analyze</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== SECTION 09 — CONNECT ==================== -->
+<section id="connect">
+  <img src="https://github.com/carzy-zala.png" alt="Jayrajsinh Zala" class="connect-profile" width="72" height="72" loading="lazy">
+  <div class="connect-name">Jayrajsinh Zala</div>
+  <div class="connect-role">Data Engineer · 3+ Years</div>
+  <h2 class="connect-heading" id="connect-heading"></h2>
+  <div class="connect-ctas">
+    <a href="https://www.linkedin.com/in/jayarajsinhzala/" target="_blank" rel="noopener noreferrer" class="btn btn-primary">LinkedIn</a>
+    <a href="https://github.com/carzy-zala" target="_blank" rel="noopener noreferrer" class="btn btn-dark">GitHub</a>
+    <a href="mailto:jnzaalaa@gmail.com" class="btn btn-outline">Email Me</a>
+    <a href="https://github.com/carzy-zala/ENV_Assesment" target="_blank" rel="noopener noreferrer" class="btn btn-green">View Project ↗</a>
+  </div>
+  <p class="connect-footer">Built with Python, SQLite, and a passion for clean data architecture.</p>
+  <div id="splash-container" style="position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;overflow:hidden"></div>
+</section>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+
+  // ========== NAV ACTIVE STATE ==========
+  var sections = document.querySelectorAll('section');
+  var navLinks = document.querySelectorAll('.nav-link');
+
+  var sectionObserver = new IntersectionObserver(function(entries) {
+    entries.forEach(function(entry) {
+      if (entry.isIntersecting) {
+        var id = entry.target.id;
+        navLinks.forEach(function(link) {
+          link.classList.toggle('active', link.dataset.section === id);
+        });
+      }
+    });
+  }, { threshold: 0.3 });
+  sections.forEach(function(s) { sectionObserver.observe(s); });
+
+  // ========== REVEAL ON SCROLL ==========
+  var revealObserver = new IntersectionObserver(function(entries) {
+    entries.forEach(function(entry) {
+      if (entry.isIntersecting) entry.target.classList.add('visible');
+    });
+  }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+  document.querySelectorAll('.reveal,.ov-card,.source-card,.arch-layer,.arch-stat,.tool-chip,.log-card,.pipe-node').forEach(function(el) {
+    revealObserver.observe(el);
+  });
+
+  // ========== PIPELINE RIVER LINE FILL ==========
+  var pipeNodes = document.querySelectorAll('.pipe-node');
+  var riverFill = document.getElementById('river-line-fill');
+  var pipeObserver = new IntersectionObserver(function(entries) {
+    entries.forEach(function(entry) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        var visibleCount = document.querySelectorAll('.pipe-node.visible').length;
+        if (riverFill) {
+          riverFill.style.height = ((visibleCount / pipeNodes.length) * 100) + '%';
+        }
+      }
+    });
+  }, { threshold: 0.2 });
+  pipeNodes.forEach(function(n) { pipeObserver.observe(n); });
+
+  // ========== MOTIVATION WORDS ==========
+  var quoteEl = document.getElementById('motivation-quote');
+  if (quoteEl) {
+    var text = quoteEl.textContent.trim();
+    quoteEl.innerHTML = '';
+    text.split(' ').forEach(function(word) {
+      var span = document.createElement('span');
+      span.className = 'word';
+      span.textContent = word;
+      quoteEl.appendChild(span);
+      quoteEl.appendChild(document.createTextNode(' '));
+    });
+
+    var quoteObserver = new IntersectionObserver(function(entries) {
+      entries.forEach(function(entry) {
+        if (entry.isIntersecting) {
+          quoteEl.querySelectorAll('.word').forEach(function(w, i) {
+            setTimeout(function() {
+              w.style.transition = 'all .4s ease';
+              w.style.opacity = '1';
+              w.style.transform = 'translateY(0)';
+            }, i * 70);
+          });
+        }
+      });
+    }, { threshold: 0.3 });
+    quoteObserver.observe(quoteEl);
+  }
+
+  // Journey timeline
+  var journeyEl = document.querySelector('.journey-steps');
+  if (journeyEl) {
+    var jObserver = new IntersectionObserver(function(entries) {
+      entries.forEach(function(entry) {
+        if (entry.isIntersecting) {
+          entry.target.querySelectorAll('.journey-line-fill').forEach(function(f, i) {
+            setTimeout(function() { f.style.width = '100%'; }, i * 500 + 500);
+          });
+        }
+      });
+    }, { threshold: 0.3 });
+    jObserver.observe(journeyEl);
+  }
+
+  // ========== CONNECT HEADING ==========
+  var connectHeading = document.getElementById('connect-heading');
+  if (connectHeading) {
+    "Let's build something.".split('').forEach(function(ch) {
+      var span = document.createElement('span');
+      span.textContent = ch === ' ' ? '\u00A0' : ch;
+      connectHeading.appendChild(span);
+    });
+
+    var cObserver = new IntersectionObserver(function(entries) {
+      entries.forEach(function(entry) {
+        if (entry.isIntersecting) {
+          connectHeading.querySelectorAll('span').forEach(function(s, i) {
+            setTimeout(function() {
+              s.style.transition = 'all .3s cubic-bezier(.175,.885,.32,1.275)';
+              s.style.opacity = '1';
+              s.style.transform = 'translateY(0)';
+            }, i * 50);
+          });
+          fireSplash();
+        }
+      });
+    }, { threshold: 0.3 });
+    cObserver.observe(connectHeading);
+  }
+
+  function fireSplash() {
+    var container = document.getElementById('splash-container');
+    if (!container) return;
+    var colors = ['#2196F3', '#4FC3F7', '#E1F5FE', '#10B981', '#F59E0B'];
+    for (var i = 0; i < 40; i++) {
+      var p = document.createElement('div');
+      p.className = 'splash';
+      p.style.background = colors[i % colors.length];
+      p.style.left = (40 + Math.random() * 20) + '%';
+      p.style.top = (40 + Math.random() * 20) + '%';
+      p.style.setProperty('--tx', (Math.random() * 300 - 150) + 'px');
+      p.style.setProperty('--ty', (Math.random() * 300 - 150) + 'px');
+      p.style.animationDelay = (Math.random() * 0.4) + 's';
+      container.appendChild(p);
+    }
+    setTimeout(function() { container.innerHTML = ''; }, 1500);
+  }
+
+  // ========== STAT COUNT-UP ==========
+  var statNums = document.querySelectorAll('[data-target]');
+  var statObserver = new IntersectionObserver(function(entries) {
+    entries.forEach(function(entry) {
+      if (entry.isIntersecting) {
+        var el = entry.target;
+        var target = parseInt(el.dataset.target);
+        var current = 0;
+        var step = Math.max(1, Math.floor(target / 30));
+        var interval = setInterval(function() {
+          current += step;
+          if (current >= target) { current = target; clearInterval(interval); }
+          el.textContent = current;
+        }, 30);
+        statObserver.unobserve(el);
+      }
+    });
+  }, { threshold: 0.3 });
+  statNums.forEach(function(s) { statObserver.observe(s); });
+
+});
+</script>
+</body>
+</html>
